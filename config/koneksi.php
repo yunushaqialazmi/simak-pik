@@ -1,0 +1,100 @@
+<?php
+/**
+ * Konfigurasi & Koneksi Terpusat Database SIMAK-PIK
+ * Menggunakan ekstensi mysqli secara prosedural dengan user khusus (non-root)
+ * dan penanganan error berbasis try-catch (mysqli_sql_exception).
+ */
+
+declare(strict_types=1);
+
+define('DB_HOST', 'localhost');
+define('DB_USER', 'user_simakpik');
+define('DB_PASS', 'simakpik2026');
+define('DB_NAME', 'db_simak_pik');
+define('DB_CHARSET', 'utf8mb4');
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+try {
+    /** @var \mysqli $conn */
+    $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+    mysqli_set_charset($conn, DB_CHARSET);
+} catch (mysqli_sql_exception $e) {
+    error_log('Koneksi database SIMAK-PIK gagal: ' . $e->getMessage());
+    http_response_code(500);
+    echo '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Gangguan Koneksi - SIMAK-PIK</title>';
+    echo '<script src="https://cdn.tailwindcss.com"></script></head>';
+    echo '<body class="bg-slate-50 text-slate-800 min-h-screen flex items-center justify-center p-6">';
+    echo '<div class="max-w-md w-full bg-white border border-slate-200 rounded-xl shadow-sm p-6 text-center">';
+    echo '<div class="w-12 h-12 mx-auto mb-4 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center font-bold text-xl">!</div>';
+    echo '<h1 class="text-lg font-bold text-slate-800 mb-2">Koneksi Basis Data Gagal</h1>';
+    echo '<p class="text-sm text-slate-600">Sistem belum dapat terhubung ke database <strong>db_simak_pik</strong>. Pastikan layanan MySQL aktif dan user <code>user_simakpik</code> sudah dikonfigurasi.</p>';
+    echo '</div></body></html>';
+    exit;
+}
+
+/** @var \mysqli $conn */
+
+/**
+ * Menghitung base URL aplikasi secara dinamis agar berfungsi baik di subfolder Laragon maupun root server.
+ */
+function app_base_url(string $path = ''): string
+{
+    static $base = null;
+
+    if ($base === null) {
+        $docRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+        $appRoot = realpath(dirname(__DIR__));
+
+        if ($docRoot !== false && $appRoot !== false) {
+            $docRootNorm = str_replace('\\', '/', $docRoot);
+            $appRootNorm = str_replace('\\', '/', $appRoot);
+
+            if (stripos($appRootNorm, $docRootNorm) === 0) {
+                $rel = substr($appRootNorm, strlen($docRootNorm));
+                $rel = '/' . ltrim($rel, '/');
+                $segments = array_map('rawurlencode', array_filter(explode('/', trim($rel, '/')), 'strlen'));
+                $base = empty($segments) ? '' : '/' . implode('/', $segments);
+            } else {
+                $base = '';
+            }
+        } else {
+            $base = '';
+        }
+    }
+
+    $cleanPath = ltrim($path, '/');
+    if ($cleanPath === '') {
+        return $base === '' ? '/' : $base . '/';
+    }
+
+    return ($base === '' ? '' : $base) . '/' . $cleanPath;
+}
+
+/**
+ * Mengambil periode tahun akademik yang sedang aktif dari database.
+ */
+function get_active_academic_period(mysqli $conn): array
+{
+    $default = [
+        'id_tahun_akademik' => 0,
+        'tahun_ajaran' => '-',
+        'semester' => '-',
+    ];
+
+    try {
+        $stmt = mysqli_prepare(
+            $conn,
+            "SELECT id_tahun_akademik, tahun_ajaran, semester FROM tahun_akademik WHERE status_aktif = 1 ORDER BY id_tahun_akademik DESC LIMIT 1"
+        );
+        mysqli_stmt_execute($stmt);
+        $result = mysqli_stmt_get_result($stmt);
+        $row = mysqli_fetch_assoc($result);
+        mysqli_stmt_close($stmt);
+
+        return $row ?: $default;
+    } catch (mysqli_sql_exception $e) {
+        error_log('Gagal memuat tahun akademik aktif: ' . $e->getMessage());
+        return $default;
+    }
+}
