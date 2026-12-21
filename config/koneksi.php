@@ -1,7 +1,7 @@
 <?php
 /**
  * Konfigurasi & Koneksi Terpusat Database SIMAK-PIK
- * Mendukung Environment Variables (Railway/Cloud) dengan fallback lokal (Laragon).
+ * Prioritas: Environment Variables Railway/Cloud -> fallback lokal (Laragon).
  */
 
 declare(strict_types=1);
@@ -12,18 +12,24 @@ $envUser = getenv('MYSQLUSER') ?: getenv('DB_USER');
 $envPass = getenv('MYSQLPASSWORD') ?: getenv('DB_PASS');
 $envName = getenv('MYSQLDATABASE') ?: getenv('DB_NAME');
 
-define('DB_HOST', ($envHost !== false && $envHost !== '') ? $envHost : 'mysql.railway.internal');
+// Fallback lokal (hindari menaruh password produksi secara hardcode di repo)
+define('DB_HOST', ($envHost !== false && $envHost !== '') ? $envHost : '127.0.0.1');
 define('DB_PORT', ($envPort !== false && $envPort !== '') ? (int) $envPort : 3306);
 define('DB_USER', ($envUser !== false && $envUser !== '') ? $envUser : 'root');
-define('DB_PASS', ($envPass !== false) ? $envPass : 'bXQgrsmOqsslQUSJaekZHUXGMfsOMnOb');
+define('DB_PASS', ($envPass !== false) ? $envPass : '');
 define('DB_NAME', ($envName !== false && $envName !== '') ? $envName : 'simak_pik');
 define('DB_CHARSET', 'utf8mb4');
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 try {
-    /** @var \mysqli $conn */
-    $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
+    $conn = mysqli_init();
+    if ($conn === false) {
+        throw new mysqli_sql_exception('Gagal menginisialisasi MySQLi.');
+    }
+
+    mysqli_options($conn, MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+    mysqli_real_connect($conn, DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
     mysqli_set_charset($conn, DB_CHARSET);
 } catch (mysqli_sql_exception $e) {
     error_log('Koneksi database SIMAK-PIK gagal: ' . $e->getMessage());
@@ -41,9 +47,6 @@ try {
 
 /** @var \mysqli $conn */
 
-/**
- * Menghitung base URL aplikasi secara dinamis agar berfungsi baik di subfolder Laragon maupun root server.
- */
 function app_base_url(string $path = ''): string
 {
     static $base = null;
@@ -77,9 +80,6 @@ function app_base_url(string $path = ''): string
     return ($base === '' ? '' : $base) . '/' . $cleanPath;
 }
 
-/**
- * Mengambil periode tahun akademik yang sedang aktif dari database.
- */
 function get_active_academic_period(mysqli $conn): array
 {
     $default = [
