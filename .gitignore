@@ -1,0 +1,16 @@
+# Kredensial database lokal & hosting (jangan di-commit)
+config/koneksi.local.php
+*.local.php
+.env
+.env.*
+
+# Folder / file lokal & editor
+.digitnore/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Opsional: kalau file upload hasil testing tidak mau ikut masuk repo
+uploads/*
+!uploads/.gitkeep

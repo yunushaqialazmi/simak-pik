@@ -1,10 +1,15 @@
 <?php
 /**
  * Konfigurasi & Koneksi Terpusat Database SIMAK-PIK
- * Prioritas: Environment Variables Railway/Cloud -> fallback lokal (Laragon).
+ * Prioritas: config/koneksi.local.php (opsional, gitignored) -> Env Variables -> fallback lokal.
  */
 
 declare(strict_types=1);
+
+$localConfig = __DIR__ . '/koneksi.local.php';
+if (is_file($localConfig)) {
+    require_once $localConfig;
+}
 
 $envHost = getenv('MYSQLHOST') ?: getenv('DB_HOST');
 $envPort = getenv('MYSQLPORT') ?: getenv('DB_PORT');
@@ -12,13 +17,24 @@ $envUser = getenv('MYSQLUSER') ?: getenv('DB_USER');
 $envPass = getenv('MYSQLPASSWORD') ?: getenv('DB_PASS');
 $envName = getenv('MYSQLDATABASE') ?: getenv('DB_NAME');
 
-// Fallback lokal (hindari menaruh password produksi secara hardcode di repo)
-define('DB_HOST', ($envHost !== false && $envHost !== '') ? $envHost : '127.0.0.1');
-define('DB_PORT', ($envPort !== false && $envPort !== '') ? (int) $envPort : 3306);
-define('DB_USER', ($envUser !== false && $envUser !== '') ? $envUser : 'root');
-define('DB_PASS', ($envPass !== false) ? $envPass : '');
-define('DB_NAME', ($envName !== false && $envName !== '') ? $envName : 'simak_pik');
-define('DB_CHARSET', 'utf8mb4');
+if (!defined('DB_HOST')) {
+    define('DB_HOST', ($envHost !== false && $envHost !== '') ? $envHost : '127.0.0.1');
+}
+if (!defined('DB_PORT')) {
+    define('DB_PORT', ($envPort !== false && $envPort !== '') ? (int) $envPort : 3306);
+}
+if (!defined('DB_USER')) {
+    define('DB_USER', ($envUser !== false && $envUser !== '') ? $envUser : 'root');
+}
+if (!defined('DB_PASS')) {
+    define('DB_PASS', ($envPass !== false) ? $envPass : '');
+}
+if (!defined('DB_NAME')) {
+    define('DB_NAME', ($envName !== false && $envName !== '') ? $envName : 'simak_pik');
+}
+if (!defined('DB_CHARSET')) {
+    define('DB_CHARSET', 'utf8mb4');
+}
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
@@ -40,7 +56,7 @@ try {
     echo '<div class="max-w-md w-full bg-white border border-slate-200 rounded-xl shadow-sm p-6 text-center">';
     echo '<div class="w-12 h-12 mx-auto mb-4 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center font-bold text-xl">!</div>';
     echo '<h1 class="text-lg font-bold text-slate-800 mb-2">Koneksi Basis Data Gagal</h1>';
-    echo '<p class="text-sm text-slate-600">Sistem belum dapat terhubung ke database <strong>' . htmlspecialchars(DB_NAME, ENT_QUOTES, 'UTF-8') . '</strong>. Pastikan layanan MySQL dan variabel lingkungan sudah dikonfigurasi.</p>';
+    echo '<p class="text-sm text-slate-600">Sistem belum dapat terhubung ke database <strong>' . htmlspecialchars(DB_NAME, ENT_QUOTES, 'UTF-8') . '</strong>. Pastikan layanan MySQL dan konfigurasi sudah benar.</p>';
     echo '</div></body></html>';
     exit;
 }
