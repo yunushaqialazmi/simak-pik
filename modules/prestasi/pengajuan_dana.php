@@ -1,7 +1,7 @@
 <?php
 /**
  * Modul Prestasi & Delegasi Lomba: Pengajuan Dana & Rincian Anggaran
- * - Mahasiswa: Pengajuan dana delegasi & CRUD item rincian_anggaran (otomatis memicu MySQL Trigger total_dana)
+ * - Mahasiswa: Pengajuan dana delegasi & CRUD item rincian_anggaran (total_dana dihitung ulang di PHP)
  * - Admin Prodi: Persetujuan status_persetujuan dan input nominal_disetujui (kolom dana_cair)
  */
 
@@ -18,6 +18,32 @@ $userRole = (string) ($activeUser['role'] ?? 'mahasiswa');
 $userRefId = (string) ($activeUser['ref_id'] ?? '');
 $isAdmin = ($userRole === 'admin_prodi');
 $selfUrl = app_base_url('modules/prestasi/pengajuan_dana.php');
+
+function recalc_total_dana(mysqli $conn, int $idPengajuan): void
+{
+    if ($idPengajuan <= 0) {
+        return;
+    }
+
+    $stmtSum = mysqli_prepare(
+        $conn,
+        'SELECT COALESCE(SUM(nominal_biaya), 0.00) AS total_item FROM rincian_anggaran WHERE id_pengajuan_dana = ?'
+    );
+    mysqli_stmt_bind_param($stmtSum, 'i', $idPengajuan);
+    mysqli_stmt_execute($stmtSum);
+    $sumRow = mysqli_fetch_assoc(mysqli_stmt_get_result($stmtSum));
+    mysqli_stmt_close($stmtSum);
+
+    $totalBaru = (float) ($sumRow['total_item'] ?? 0.00);
+
+    $stmtUpd = mysqli_prepare(
+        $conn,
+        'UPDATE pengajuan_dana SET total_dana = ? WHERE id_pengajuan_dana = ?'
+    );
+    mysqli_stmt_bind_param($stmtUpd, 'di', $totalBaru, $idPengajuan);
+    mysqli_stmt_execute($stmtUpd);
+    mysqli_stmt_close($stmtUpd);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf($_POST['csrf_token'] ?? null)) {
@@ -66,7 +92,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_close($stmt);
 
             if ($namaItemAwal !== '' && $nominalAwal > 0 && $newPengajuanId > 0) {
-                // Insert item awal -> Trigger trg_rincian_after_insert otomatis menghitung total_dana
                 $stmt = mysqli_prepare(
                     $conn,
                     'INSERT INTO rincian_anggaran (id_pengajuan_dana, nama_item, nominal_biaya) VALUES (?, ?, ?)'
@@ -74,6 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_stmt_bind_param($stmt, 'isd', $newPengajuanId, $namaItemAwal, $nominalAwal);
                 mysqli_stmt_execute($stmt);
                 mysqli_stmt_close($stmt);
+                recalc_total_dana($conn, $newPengajuanId);
             }
             mysqli_commit($conn);
 
@@ -112,7 +138,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            // Cek jika sudah memiliki LPJ
             $stmt = mysqli_prepare($conn, 'SELECT id_lpj FROM lpj_delegasi WHERE id_pengajuan_dana = ? LIMIT 1');
             mysqli_stmt_bind_param($stmt, 'i', $idPengajuan);
             mysqli_stmt_execute($stmt);
@@ -178,6 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            mysqli_begin_transaction($conn);
             if ($action === 'tambah_rincian') {
                 $stmt = mysqli_prepare(
                     $conn,
@@ -186,7 +212,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_stmt_bind_param($stmt, 'isd', $idPengajuan, $namaItem, $nominal);
                 mysqli_stmt_execute($stmt);
                 mysqli_stmt_close($stmt);
-                set_flash('success', 'Item rincian anggaran ditambahkan (total dana otomatis terhitung oleh trigger).');
+                recalc_total_dana($conn, $idPengajuan);
+                mysqli_commit($conn);
+                set_flash('success', 'Item rincian anggaran ditambahkan dan total dana diperbarui.');
             } else {
                 $stmt = mysqli_prepare(
                     $conn,
@@ -195,13 +223,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_stmt_bind_param($stmt, 'sdi', $namaItem, $nominal, $idRincian);
                 mysqli_stmt_execute($stmt);
                 mysqli_stmt_close($stmt);
-                set_flash('success', 'Item rincian anggaran diperbarui (total dana otomatis terhitung oleh trigger).');
+                recalc_total_dana($conn, $idPengajuan);
+                mysqli_commit($conn);
+                set_flash('success', 'Item rincian anggaran diperbarui dan total dana diperbarui.');
             }
         } elseif ($action === 'hapus_rincian') {
             $idRincian = (int) ($_POST['id_rincian'] ?? 0);
             $stmt = mysqli_prepare(
                 $conn,
-                'SELECT ra.id_rincian, pd.id_tim, pd.status_persetujuan
+                'SELECT ra.id_rincian, ra.id_pengajuan_dana, pd.id_tim, pd.status_persetujuan
                  FROM rincian_anggaran ra
                  INNER JOIN pengajuan_dana pd ON ra.id_pengajuan_dana = pd.id_pengajuan_dana
                  WHERE ra.id_rincian = ? LIMIT 1'
@@ -231,12 +261,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            $idPengajuan = (int) $rRow['id_pengajuan_dana'];
+            mysqli_begin_transaction($conn);
             $stmt = mysqli_prepare($conn, 'DELETE FROM rincian_anggaran WHERE id_rincian = ?');
             mysqli_stmt_bind_param($stmt, 'i', $idRincian);
             mysqli_stmt_execute($stmt);
             mysqli_stmt_close($stmt);
+            recalc_total_dana($conn, $idPengajuan);
+            mysqli_commit($conn);
 
-            set_flash('success', 'Item rincian anggaran berhasil dihapus (total dana diperbarui otomatis).');
+            set_flash('success', 'Item rincian anggaran berhasil dihapus dan total dana diperbarui.');
         } elseif ($action === 'proses_persetujuan' && $isAdmin) {
             $idPengajuan = (int) ($_POST['id_pengajuan_dana'] ?? 0);
             $status = (string) ($_POST['status_persetujuan'] ?? '');

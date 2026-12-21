@@ -157,7 +157,19 @@ if ($printNim !== '') {
         $docInfo = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
         mysqli_stmt_close($stmt);
 
-        $stmt = mysqli_prepare($conn, 'SELECT poin_organisasi, poin_kepanitiaan, poin_klaim_disetujui, total_poin_skpi FROM v_rekap_poin_skpi WHERE nim = ? LIMIT 1');
+        $sqlRekapPrint = "SELECT
+            COALESCE((SELECT SUM(jo.bobot_poin_jabatan) FROM keanggotaan_organisasi ko INNER JOIN jabatan_organisasi jo ON ko.id_jabatan = jo.id_jabatan WHERE ko.nim = m.nim), 0) AS poin_organisasi,
+            COALESCE((SELECT SUM(pp.bobot_poin_peran) FROM kepanitiaan_mahasiswa km INNER JOIN peran_panitia pp ON km.id_peran = pp.id_peran WHERE km.nim = m.nim), 0) AS poin_kepanitiaan,
+            COALESCE((SELECT SUM(ks.poin_diklaim) FROM klaim_skpi ks WHERE ks.nim = m.nim AND ks.status_validasi = 'Disetujui'), 0) AS poin_klaim_disetujui,
+            (
+                COALESCE((SELECT SUM(jo.bobot_poin_jabatan) FROM keanggotaan_organisasi ko INNER JOIN jabatan_organisasi jo ON ko.id_jabatan = jo.id_jabatan WHERE ko.nim = m.nim), 0) +
+                COALESCE((SELECT SUM(pp.bobot_poin_peran) FROM kepanitiaan_mahasiswa km INNER JOIN peran_panitia pp ON km.id_peran = pp.id_peran WHERE km.nim = m.nim), 0) +
+                COALESCE((SELECT SUM(ks.poin_diklaim) FROM klaim_skpi ks WHERE ks.nim = m.nim AND ks.status_validasi = 'Disetujui'), 0)
+            ) AS total_poin_skpi
+            FROM mahasiswa m
+            WHERE m.nim = ?
+            LIMIT 1";
+        $stmt = mysqli_prepare($conn, $sqlRekapPrint);
         mysqli_stmt_bind_param($stmt, 's', $printNim);
         mysqli_stmt_execute($stmt);
         $rekapView = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: [];
@@ -466,14 +478,26 @@ try {
     }
     mysqli_stmt_close($stmt);
 
-    $sqlRekap = 'SELECT nim, nama_mahasiswa, angkatan, poin_organisasi, poin_kepanitiaan, poin_klaim_disetujui, total_poin_skpi, jumlah_dokumen_skpi
-                 FROM v_rekap_poin_skpi';
+    $sqlRekap = "SELECT
+        m.nim,
+        m.nama_mahasiswa,
+        m.angkatan,
+        COALESCE((SELECT SUM(jo.bobot_poin_jabatan) FROM keanggotaan_organisasi ko INNER JOIN jabatan_organisasi jo ON ko.id_jabatan = jo.id_jabatan WHERE ko.nim = m.nim), 0) AS poin_organisasi,
+        COALESCE((SELECT SUM(pp.bobot_poin_peran) FROM kepanitiaan_mahasiswa km INNER JOIN peran_panitia pp ON km.id_peran = pp.id_peran WHERE km.nim = m.nim), 0) AS poin_kepanitiaan,
+        COALESCE((SELECT SUM(ks.poin_diklaim) FROM klaim_skpi ks WHERE ks.nim = m.nim AND ks.status_validasi = 'Disetujui'), 0) AS poin_klaim_disetujui,
+        (
+            COALESCE((SELECT SUM(jo.bobot_poin_jabatan) FROM keanggotaan_organisasi ko INNER JOIN jabatan_organisasi jo ON ko.id_jabatan = jo.id_jabatan WHERE ko.nim = m.nim), 0) +
+            COALESCE((SELECT SUM(pp.bobot_poin_peran) FROM kepanitiaan_mahasiswa km INNER JOIN peran_panitia pp ON km.id_peran = pp.id_peran WHERE km.nim = m.nim), 0) +
+            COALESCE((SELECT SUM(ks.poin_diklaim) FROM klaim_skpi ks WHERE ks.nim = m.nim AND ks.status_validasi = 'Disetujui'), 0)
+        ) AS total_poin_skpi,
+        (SELECT COUNT(*) FROM dokumen_skpi ds WHERE ds.nim = m.nim) AS jumlah_dokumen_skpi
+        FROM mahasiswa m";
     if (!$isAdmin) {
-        $sqlRekap .= ' WHERE nim = ?';
+        $sqlRekap .= ' WHERE m.nim = ?';
         $stmt = mysqli_prepare($conn, $sqlRekap);
         mysqli_stmt_bind_param($stmt, 's', $userRefId);
     } else {
-        $stmt = mysqli_prepare($conn, $sqlRekap . ' ORDER BY total_poin_skpi DESC, nim ASC');
+        $stmt = mysqli_prepare($conn, $sqlRekap . ' ORDER BY total_poin_skpi DESC, m.nim ASC');
     }
     mysqli_stmt_execute($stmt);
     $res = mysqli_stmt_get_result($stmt);
