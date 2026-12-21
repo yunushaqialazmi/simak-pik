@@ -1,8 +1,6 @@
 FROM php:8.2-apache
 
-ENV PORT=80
-
-# Aktifkan ekstensi MySQLi dan mod_rewrite
+# Aktifkan ekstensi MySQLi, PDO MySQL, dan mod_rewrite
 RUN docker-php-ext-install mysqli pdo pdo_mysql \
     && a2enmod rewrite
 
@@ -14,8 +12,5 @@ RUN mkdir -p /var/www/html/uploads \
     && chown -R www-data:www-data /var/www/html \
     && chmod -R 755 /var/www/html
 
-# Gunakan sintaks ${PORT} milik Apache (bukan shell ${PORT:-80})
-RUN sed -i 's/Listen 80/Listen ${PORT}/g' /etc/apache2/ports.conf \
-    && sed -i 's/:80>/:${PORT}>/g' /etc/apache2/sites-available/000-default.conf
-
-EXPOSE 80
+# Saat container start, sesuaikan port Apache dengan $PORT dari Railway (fallback 80)
+CMD ["sh", "-c", "PORT=${PORT:-80}; sed -ri \"s/^Listen .*/Listen ${PORT}/\" /etc/apache2/ports.conf && sed -ri \"s/<VirtualHost \\*:[0-9]+>/<VirtualHost *:${PORT}>/\" /etc/apache2/sites-available/000-default.conf && exec apache2-foreground"]
