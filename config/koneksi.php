@@ -12,11 +12,11 @@ $envUser = getenv('MYSQLUSER') ?: getenv('DB_USER');
 $envPass = getenv('MYSQLPASSWORD') ?: getenv('DB_PASS');
 $envName = getenv('MYSQLDATABASE') ?: getenv('DB_NAME');
 
-define('DB_HOST', ($envHost !== false && $envHost !== '') ? $envHost : 'localhost');
+define('DB_HOST', ($envHost !== false && $envHost !== '') ? $envHost : 'mysql.railway.internal');
 define('DB_PORT', ($envPort !== false && $envPort !== '') ? (int) $envPort : 3306);
-define('DB_USER', ($envUser !== false && $envUser !== '') ? $envUser : 'user_simakpik');
-define('DB_PASS', ($envPass !== false) ? $envPass : 'simakpik2026');
-define('DB_NAME', ($envName !== false && $envName !== '') ? $envName : 'db_simak_pik');
+define('DB_USER', ($envUser !== false && $envUser !== '') ? $envUser : 'root');
+define('DB_PASS', ($envPass !== false) ? $envPass : 'bXQgrsmOqsslQUSJaekZHUXGMfsOMnOb');
+define('DB_NAME', ($envName !== false && $envName !== '') ? $envName : 'simak_pik');
 define('DB_CHARSET', 'utf8mb4');
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
