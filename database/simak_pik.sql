@@ -1,31 +1,9 @@
 -- ============================================================================
 -- SIMAK-PIK: Sistem Informasi Monitoring P3K, Prestasi, dan Aktivitas
 --            Kemahasiswaan Pendidikan Ilmu Komputer
--- File     : database/simak_pik.sql
+-- File     : database/simak_pik.sql (Cleaned for Cloud/Target DB Import)
 -- Engine   : MySQL 8.0+ / MariaDB 10.4+ (InnoDB, utf8mb4)
--- Arsitektur: 34 Tabel Ternormalisasi (3NF), 3 Views, 3 Triggers, Dummy Data
 -- ============================================================================
-
--- ============================================================================
--- PENGATURAN USER MYSQL KHUSUS (WAJIB NON-ROOT SESUAI PROJECT_RULES.md)
--- Jalankan perintah berikut satu kali sebagai user root / administrator MySQL:
--- ----------------------------------------------------------------------------
--- CREATE DATABASE IF NOT EXISTS `db_simak_pik`
---   CHARACTER SET utf8mb4
---   COLLATE utf8mb4_unicode_ci;
---
--- CREATE USER IF NOT EXISTS 'user_simakpik'@'localhost'
---   IDENTIFIED BY 'simakpik2026';
---
--- GRANT ALL PRIVILEGES ON `db_simak_pik`.* TO 'user_simakpik'@'localhost';
--- FLUSH PRIVILEGES;
--- ============================================================================
-
-CREATE DATABASE IF NOT EXISTS `db_simak_pik`
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE `db_simak_pik`;
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
@@ -79,7 +57,7 @@ DROP TABLE IF EXISTS `users`;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================================================
--- 1. SUB-SISTEM MASTER & PENGGUNA (5 TABEL)
+-- 1. SUB-SISTEM MASTER & PENGGUNA
 -- ============================================================================
 
 CREATE TABLE `users` (
@@ -130,7 +108,7 @@ CREATE TABLE `admin_prodi` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
--- 2. SUB-SISTEM P3K / MAGANG KEPENDIDIKAN (10 TABEL)
+-- 2. SUB-SISTEM P3K / MAGANG KEPENDIDIKAN
 -- ============================================================================
 
 CREATE TABLE `periode_p3k` (
@@ -281,7 +259,7 @@ CREATE TABLE `nilai_p3k` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
--- 3. SUB-SISTEM PRESTASI & DELEGASI LOMBA (10 TABEL)
+-- 3. SUB-SISTEM PRESTASI & DELEGASI LOMBA
 -- ============================================================================
 
 CREATE TABLE `penyelenggara_lomba` (
@@ -421,7 +399,7 @@ CREATE TABLE `lpj_delegasi` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
--- 4. SUB-SISTEM ORGANISASI, KEPANITIAAN & SKPI (9 TABEL)
+-- 4. SUB-SISTEM ORGANISASI, KEPANITIAAN & SKPI
 -- ============================================================================
 
 CREATE TABLE `jabatan_organisasi` (
@@ -609,7 +587,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- 6. VIEWS: PELAPORAN & MONITORING TERINTEGRASI (3 VIEWS)
+-- 6. VIEWS: PELAPORAN & MONITORING TERINTEGRASI
 -- ============================================================================
 
 CREATE VIEW `v_monitoring_p3k` AS
@@ -753,7 +731,6 @@ LEFT JOIN `lpj_delegasi` lpj ON lpj.`id_pengajuan_dana` = pd.`id_pengajuan_dana`
 
 -- ============================================================================
 -- 7. DUMMY DATA - MASTER & PENGGUNA
--- Catatan password demo pada tabel users: 'password' (bcrypt hash standar PHP)
 -- ============================================================================
 
 INSERT INTO `tahun_akademik` (`id_tahun_akademik`, `tahun_ajaran`, `semester`, `status_aktif`) VALUES
@@ -810,27 +787,23 @@ INSERT INTO `guru_pamong` (`id_guru_pamong`, `id_sekolah`, `nama_guru`, `mata_pe
 (6, 6, 'Maya Lestari, S.Pd.', 'Pengembangan Gim & Web');
 
 INSERT INTO `users` (`id_user`, `username`, `password`, `role`, `ref_id`) VALUES
--- Admin Prodi (5)
 (1,  'admin_rina',   '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin_prodi', '1'),
 (2,  'admin_bagus',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin_prodi', '2'),
 (3,  'admin_dewi',   '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin_prodi', '3'),
 (4,  'admin_hendra', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin_prodi', '4'),
 (5,  'admin_siti',   '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin_prodi', '5'),
--- Dosen (6)
 (6,  'dosen_ahmad',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'dosen', '197904122005011001'),
 (7,  'dosen_ratna',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'dosen', '198207192008122002'),
 (8,  'dosen_budi',   '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'dosen', '198511032010121003'),
 (9,  'dosen_nadia',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'dosen', '198802252014042004'),
 (10, 'dosen_reza',   '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'dosen', '199006142018031005'),
 (11, 'dosen_fitri',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'dosen', '199209082019032006'),
--- Guru Pamong (6)
 (12, 'gp_endang',    '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'guru_pamong', '1'),
 (13, 'gp_taufik',    '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'guru_pamong', '2'),
 (14, 'gp_yusuf',     '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'guru_pamong', '3'),
 (15, 'gp_sri',       '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'guru_pamong', '4'),
 (16, 'gp_agus',      '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'guru_pamong', '5'),
 (17, 'gp_maya',      '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'guru_pamong', '6'),
--- Mahasiswa (12)
 (18, 'mhs_2205101',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'mahasiswa', '2205101'),
 (19, 'mhs_2205102',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'mahasiswa', '2205102'),
 (20, 'mhs_2205103',  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'mahasiswa', '2205103'),
@@ -873,7 +846,6 @@ INSERT INTO `komponen_nilai_p3k` (`id_komponen`, `nama_komponen`, `bobot_persen`
 (4, 'Etika, Sikap & Kedisiplinan', 15.00),
 (5, 'Laporan Akhir & Refleksi P3K', 10.00);
 
--- 24 Pendaftaran P3K (20 Disetujui -> punya penempatan, 2 Menunggu, 2 Ditolak)
 INSERT INTO `pendaftaran_p3k` (`id_pendaftaran`, `nim`, `id_periode_p3k`, `tgl_daftar`, `status_verifikasi`) VALUES
 (1,  '2205101', 1, '2024-08-12', 'Disetujui'),
 (2,  '2205102', 1, '2024-08-12', 'Disetujui'),
@@ -901,7 +873,6 @@ INSERT INTO `pendaftaran_p3k` (`id_pendaftaran`, `nim`, `id_periode_p3k`, `tgl_d
 (24, '2405102', 4, '2026-01-22', 'Ditolak'),
 (25, '2507885', 5, '2026-08-19', 'Disetujui');
 
--- 20 Penempatan P3K
 INSERT INTO `penempatan_p3k` (`id_penempatan`, `id_pendaftaran`, `id_sekolah`, `nip`, `id_guru_pamong`, `tgl_penempatan`) VALUES
 (1,  1,  1, '197904122005011001', 1, '2024-08-26'),
 (2,  2,  2, '198207192008122002', 2, '2024-08-26'),
@@ -925,7 +896,6 @@ INSERT INTO `penempatan_p3k` (`id_penempatan`, `id_pendaftaran`, `id_sekolah`, `
 (20, 20, 4, '198207192008122002', 4, '2026-08-31'),
 (21, 25, 1, '197904122005011001', 1, '2026-08-31');
 
--- 20 Perangkat Ajar
 INSERT INTO `perangkat_ajar` (`id_perangkat`, `id_penempatan`, `judul_perangkat`, `jenis_dokumen`, `file_path`) VALUES
 (1,  1,  'Modul Ajar Algoritma & Pemrograman Fase E', 'Modul Ajar', 'uploads/perangkat_ajar/pa_01_algoritma.pdf'),
 (2,  2,  'RPP Berpikir Komputasional Kelas X', 'RPP', 'uploads/perangkat_ajar/pa_02_berpikir_komp.pdf'),
@@ -948,7 +918,6 @@ INSERT INTO `perangkat_ajar` (`id_perangkat`, `id_penempatan`, `judul_perangkat`
 (19, 19, 'Media Pembelajaran Normalisasi Database 3NF', 'Media Pembelajaran', 'uploads/perangkat_ajar/pa_19_normalisasi.pdf'),
 (20, 20, 'Instrumen Rubrik Proyek Akhir RPL', 'Instrumen Evaluasi', 'uploads/perangkat_ajar/pa_20_rubrik_rpl.pdf');
 
--- 24 Logbook P3K
 INSERT INTO `logbook_p3k` (`id_logbook`, `id_penempatan`, `tanggal_kegiatan`, `jam_mengajar`, `uraian_aktivitas`, `bukti_foto`, `status_validasi`, `catatan_evaluasi`) VALUES
 (1,  1,  '2024-09-09', 4.0, 'Observasi kelas X-A dan penyusunan perangkat ajar Algoritma.', 'uploads/logbook/lb_01.jpg', 'Disetujui', 'Sangat baik dalam pemetaan kebutuhan siswa.'),
 (2,  1,  '2024-09-16', 6.0, 'Praktik mengajar materi flowchart percabangan di lab komputer.', 'uploads/logbook/lb_02.jpg', 'Disetujui', 'Pengelolaan kelas tertib dan komunikatif.'),
@@ -976,7 +945,6 @@ INSERT INTO `logbook_p3k` (`id_logbook`, `id_penempatan`, `tanggal_kegiatan`, `j
 (24, 20, '2026-09-24', 4.0, 'Asistensi revisi diagram kelas dan rancangan tabel.', 'uploads/logbook/lb_24.jpg', 'Menunggu', NULL),
 (25, 21, '2026-09-25', 4.0, 'Implementasi praktik pemrograman web dasar kelas X Informatika.', 'uploads/logbook/lb_25.jpg', 'Menunggu', NULL);
 
--- 25 Nilai P3K (Penempatan 1..5 masing-masing 5 komponen)
 INSERT INTO `nilai_p3k` (`id_nilai_p3k`, `id_penempatan`, `id_komponen`, `skor_nilai`) VALUES
 (1,  1, 1, 90.00), (2,  1, 2, 88.50), (3,  1, 3, 92.00), (4,  1, 4, 95.00), (5,  1, 5, 89.00),
 (6,  2, 1, 86.00), (7,  2, 2, 89.00), (8,  2, 3, 87.50), (9,  2, 4, 92.00), (10, 2, 5, 88.00),
@@ -1024,7 +992,6 @@ INSERT INTO `kategori_lomba` (`id_kategori_lomba`, `id_kompetisi`, `nama_kategor
 (7, 5, 'AI for Inclusive Classroom', 'Tim'),
 (8, 6, 'UI/UX Desain Media Pembelajaran', 'Tim');
 
--- 20 Tim Lomba
 INSERT INTO `tim_lomba` (`id_tim`, `id_kategori_lomba`, `nip`, `nama_tim`) VALUES
 (1,  1, '197904122005011001', 'PIK DevCore'),
 (2,  1, '199006142018031005', 'Emerald Code'),
@@ -1047,7 +1014,6 @@ INSERT INTO `tim_lomba` (`id_tim`, `id_kategori_lomba`, `nip`, `nama_tim`) VALUE
 (19, 6, '199006142018031005', 'Priangan Coders'),
 (20, 7, '198802252014042004', 'Garuda SmartEdu');
 
--- 24 Anggota Tim Lomba
 INSERT INTO `anggota_tim_lomba` (`id_anggota`, `id_tim`, `nim`, `peran_tim`) VALUES
 (1,  1,  '2205101', 'Ketua'),
 (2,  1,  '2205102', 'Anggota'),
@@ -1074,7 +1040,6 @@ INSERT INTO `anggota_tim_lomba` (`id_anggota`, `id_tim`, `nim`, `peran_tim`) VAL
 (23, 19, '2405103', 'Ketua'),
 (24, 20, '2405104', 'Ketua');
 
--- 20 Prestasi
 INSERT INTO `prestasi` (`id_prestasi`, `id_tim`, `peringkat_juara`, `nomor_sertifikat`, `file_sertifikat`) VALUES
 (1,  1,  'Juara 2 Nasional', 'CERT-GEMASTIK-2024-001', 'uploads/sertifikat/cert_01.pdf'),
 (2,  2,  'Finalis Nasional', 'CERT-GEMASTIK-2024-002', 'uploads/sertifikat/cert_02.pdf'),
@@ -1097,7 +1062,6 @@ INSERT INTO `prestasi` (`id_prestasi`, `id_tim`, `peringkat_juara`, `nomor_serti
 (19, 19, 'Juara 2 Regional', 'CERT-JFL-2025-003', 'uploads/sertifikat/cert_19.pdf'),
 (20, 20, 'Bronze Medal International', 'CERT-ASEAN-2026-003', 'uploads/sertifikat/cert_20.pdf');
 
--- 22 Pengajuan Dana (total_dana dihitung otomatis oleh Trigger dari rincian_anggaran)
 INSERT INTO `pengajuan_dana` (`id_pengajuan_dana`, `id_tim`, `id_admin`, `total_dana`, `dana_cair`, `status_persetujuan`) VALUES
 (1,  1,  1, 0.00, 3500000.00, 'Dicairkan'),
 (2,  2,  1, 0.00, 2500000.00, 'Dicairkan'),
@@ -1122,7 +1086,6 @@ INSERT INTO `pengajuan_dana` (`id_pengajuan_dana`, `id_tim`, `id_admin`, `total_
 (21, 1,  NULL, 0.00, 0.00,    'Menunggu'),
 (22, 2,  4, 0.00, 0.00,       'Ditolak');
 
--- 24 Rincian Anggaran (trigger akan otomatis memperbarui pengajuan_dana.total_dana)
 INSERT INTO `rincian_anggaran` (`id_rincian`, `id_pengajuan_dana`, `nama_item`, `nominal_biaya`) VALUES
 (1,  1,  'Transportasi PP Bandung - Jakarta', 1500000.00),
 (2,  1,  'Akomodasi Hotel Tim 2 Malam', 2000000.00),
@@ -1149,7 +1112,6 @@ INSERT INTO `rincian_anggaran` (`id_rincian`, `id_pengajuan_dana`, `nama_item`, 
 (23, 21, 'Pengajuan Dana Pelatihan Intensif Lanjutan', 1250000.00),
 (24, 22, 'Pengadaan Lisensi Software Tambahan', 950000.00);
 
--- 20 LPJ Delegasi
 INSERT INTO `lpj_delegasi` (`id_lpj`, `id_pengajuan_dana`, `tgl_serah_lpj`, `total_realisasi`, `file_lpj`) VALUES
 (1,  1,  '2024-10-02', 3450000.00, 'uploads/lpj/lpj_01.pdf'),
 (2,  2,  '2024-10-03', 2480000.00, 'uploads/lpj/lpj_02.pdf'),
@@ -1192,7 +1154,6 @@ INSERT INTO `organisasi` (`id_organisasi`, `nama_organisasi`, `jenis_ormawa`) VA
 (5, 'Komunitas Media Pembelajaran Digital (MPD)', 'Komunitas Akademik'),
 (6, 'UKM Robotika & IoT Kampus', 'UKM');
 
--- 20 Keanggotaan Organisasi
 INSERT INTO `keanggotaan_organisasi` (`id_keanggotaan`, `nim`, `id_organisasi`, `id_jabatan`, `periode_aktif`) VALUES
 (1,  '2205101', 1, 1, '2024/2025'),
 (2,  '2205102', 1, 3, '2024/2025'),
@@ -1234,7 +1195,6 @@ INSERT INTO `peran_panitia` (`id_peran`, `nama_peran`, `bobot_poin_peran`) VALUE
 (5, 'Moderator / Pemateri Pendamping', 15),
 (6, 'Relawan Dokumentasi & Publikasi', 10);
 
--- 20 Kepanitiaan Mahasiswa
 INSERT INTO `kepanitiaan_mahasiswa` (`id_kepanitiaan`, `nim`, `id_kegiatan`, `id_peran`) VALUES
 (1,  '2205101', 1, 1),
 (2,  '2205102', 1, 2),
@@ -1264,7 +1224,6 @@ INSERT INTO `kategori_skpi` (`id_kategori_skpi`, `nama_kategori_skpi`, `minimal_
 (4, 'Pengabdian Masyarakat & Kepanitiaan', 20),
 (5, 'Karya Ilmiah, HKI & Inovasi Pembelajaran', 25);
 
--- 20 Klaim SKPI
 INSERT INTO `klaim_skpi` (`id_klaim`, `nim`, `id_kategori_skpi`, `id_admin`, `nama_aktivitas`, `poin_diklaim`, `file_bukti`, `status_validasi`) VALUES
 (1,  '2205101', 1, 1, 'Juara 2 GEMASTIK XVII Pengembangan Perangkat Lunak', 40, 'uploads/sertifikat/skpi_01.pdf', 'Disetujui'),
 (2,  '2205101', 3, 1, 'Sertifikasi BNSP Junior Web Developer', 25, 'uploads/sertifikat/skpi_02.pdf', 'Disetujui'),
@@ -1288,7 +1247,6 @@ INSERT INTO `klaim_skpi` (`id_klaim`, `nim`, `id_kategori_skpi`, `id_admin`, `na
 (20, '2405101', 5, 2, 'Klaim Artikel Blog Tidak Terindeks', 15, 'uploads/sertifikat/skpi_20.pdf', 'Ditolak'),
 (21, '2507885', 1, 1, 'Juara 1 Kompetisi Inovasi Media Ajar Digital', 45, 'uploads/sertifikat/skpi_21.pdf', 'Disetujui');
 
--- 20 Dokumen SKPI
 INSERT INTO `dokumen_skpi` (`id_dokumen_skpi`, `nim`, `id_tahun_akademik`, `nomor_skpi`, `tgl_terbit`) VALUES
 (1,  '2205101', 2, 'SKPI/PIK/2025/0001', '2025-06-20'),
 (2,  '2205102', 2, 'SKPI/PIK/2025/0002', '2025-06-20'),
