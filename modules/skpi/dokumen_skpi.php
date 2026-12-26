@@ -277,7 +277,7 @@ if ($printNim !== '') {
     <style>
       @media print {
         #appSidebar, #sidebarBackdrop, header, footer, .no-print { display: none !important; }
-        .lg\:pl-72 { padding-left: 0 !important; }
+        .lg\:pl-64, .lg\:pl-72 { padding-left: 0 !important; }
         main { padding: 0 !important; max-width: 100% !important; }
         body { background: #ffffff !important; }
         .print-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; }

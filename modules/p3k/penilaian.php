@@ -121,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $totalBerbobot = 0.0;
             foreach ($skorInput as $idKompRaw => $valRaw) {
                 $idKomp = (int) $idKompRaw;
-                if (!isset($validKomponen[$idKomp])) {
+                if (!isset($validKomponen[$idKomp]) || !is_scalar($valRaw)) {
                     continue;
                 }
                 $skor = round((float) $valRaw, 2);

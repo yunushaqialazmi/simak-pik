@@ -324,15 +324,37 @@ function handle_file_upload(
         return ['ok' => false, 'error' => "Format berkas tidak diizinkan. Gunakan format: {$allowedList}."];
     }
 
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $detectedMime = $finfo !== false ? (string) finfo_file($finfo, $tmpPath) : '';
-    if ($finfo !== false) {
-        finfo_close($finfo);
+    $detectedMime = '';
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo !== false) {
+            $detectedMime = (string) finfo_file($finfo, $tmpPath);
+            finfo_close($finfo);
+        }
+    } elseif (function_exists('mime_content_type')) {
+        $detectedMime = (string) mime_content_type($tmpPath);
     }
 
     $allowedMimes = $allowedExtMap[$ext];
-    if ($detectedMime === '' || !in_array($detectedMime, $allowedMimes, true)) {
-        return ['ok' => false, 'error' => 'Tipe konten berkas tidak sesuai dengan ekstensi yang diunggah.'];
+    if ($detectedMime !== '') {
+        if (!in_array($detectedMime, $allowedMimes, true)) {
+            return ['ok' => false, 'error' => 'Tipe konten berkas tidak sesuai dengan ekstensi yang diunggah.'];
+        }
+    } else {
+        // Fallback aman jika ekstensi fileinfo tidak aktif di server
+        $isValidMagic = false;
+        if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $isValidMagic = @getimagesize($tmpPath) !== false;
+        } elseif ($ext === 'pdf') {
+            $head = @file_get_contents($tmpPath, false, null, 0, 5);
+            $isValidMagic = ($head === '%PDF-');
+        } elseif ($ext === 'docx') {
+            $head = @file_get_contents($tmpPath, false, null, 0, 2);
+            $isValidMagic = ($head === 'PK');
+        }
+        if (!$isValidMagic) {
+            return ['ok' => false, 'error' => 'Tipe konten berkas tidak sesuai dengan ekstensi yang diunggah.'];
+        }
     }
 
     $cleanSubDir = trim(str_replace(['..', '\\'], ['', '/'], $subDir), '/');

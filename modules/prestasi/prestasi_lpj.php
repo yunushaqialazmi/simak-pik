@@ -472,7 +472,7 @@ try {
     $sqlPres = 'SELECT p.id_prestasi, p.id_tim, p.peringkat_juara, p.nomor_sertifikat, p.file_sertifikat,
                        tl.nama_tim, kl.nama_kategori, km.nama_kompetisi, km.tgl_pelaksanaan,
                        pl.nama_penyelenggara, pl.tingkat_instansi,
-                       (SELECT GROUP_CONCAT(CONCAT(m.nama_mahasiswa, " (", m.nim, ")") SEPARATOR ", ")
+                       (SELECT GROUP_CONCAT(CONCAT(m.nama_mahasiswa, \' (\', m.nim, \')\') SEPARATOR \', \')
                         FROM anggota_tim_lomba atl
                         INNER JOIN mahasiswa m ON atl.nim = m.nim
                         WHERE atl.id_tim = tl.id_tim) AS daftar_anggota

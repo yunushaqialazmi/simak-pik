@@ -329,7 +329,7 @@ try {
         'SELECT atl.id_anggota, atl.id_tim, atl.nim, atl.peran_tim, m.nama_mahasiswa, m.angkatan
          FROM anggota_tim_lomba atl
          INNER JOIN mahasiswa m ON atl.nim = m.nim
-         ORDER BY FIELD(atl.peran_tim, "Ketua", "Anggota"), m.nama_mahasiswa ASC'
+         ORDER BY FIELD(atl.peran_tim, \'Ketua\', \'Anggota\'), m.nama_mahasiswa ASC'
     );
     mysqli_stmt_execute($stmt);
     $res = mysqli_stmt_get_result($stmt);

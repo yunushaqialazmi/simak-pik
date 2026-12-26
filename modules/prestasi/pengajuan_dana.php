@@ -334,7 +334,9 @@ try {
     }
     mysqli_stmt_close($stmt);
 
-    $sqlList = 'SELECT pd.id_pengajuan_dana, pd.id_tim, pd.id_admin, pd.total_dana, pd.dana_cair, pd.status_persetujuan,
+    $sqlList = 'SELECT pd.id_pengajuan_dana, pd.id_tim, pd.id_admin,
+                       COALESCE(ra_sum.total_item, pd.total_dana) AS total_dana,
+                       pd.dana_cair, pd.status_persetujuan,
                        tl.nama_tim, kl.nama_kategori, km.nama_kompetisi, km.tgl_pelaksanaan,
                        pl.tingkat_instansi, ap.nama_admin
                 FROM pengajuan_dana pd
@@ -342,6 +344,11 @@ try {
                 INNER JOIN kategori_lomba kl ON tl.id_kategori_lomba = kl.id_kategori_lomba
                 INNER JOIN kompetisi km ON kl.id_kompetisi = km.id_kompetisi
                 INNER JOIN penyelenggara_lomba pl ON km.id_penyelenggara = pl.id_penyelenggara
+                LEFT JOIN (
+                    SELECT id_pengajuan_dana, SUM(nominal_biaya) AS total_item
+                    FROM rincian_anggaran
+                    GROUP BY id_pengajuan_dana
+                ) ra_sum ON ra_sum.id_pengajuan_dana = pd.id_pengajuan_dana
                 LEFT JOIN admin_prodi ap ON pd.id_admin = ap.id_admin';
 
     if (!$isAdmin) {

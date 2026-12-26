@@ -3,10 +3,11 @@
  * Komponen Header & Topbar Aplikasi SIMAK-PIK
  */
 
-$pageTitleText =$page_title ?? 'Dashboard';
-$pageSubtitleText =$page_subtitle ?? 'Sistem Informasi Monitoring P3K, Prestasi & SKPI';
+$pageTitleText = $page_title ?? 'Dashboard';
+$pageSubtitleText = $page_subtitle ?? 'Sistem Informasi Monitoring P3K, Prestasi & SKPI';
 $activeUsername = (string) ($activeUser['username'] ?? '');
-$demoSwitchList = demo_switch_accounts();$switchTargetUrl = app_base_url('index.php');
+$demoSwitchList = demo_switch_accounts();
+$switchTargetUrl = app_base_url('index.php');
 ?>
 <!DOCTYPE html>
 <html lang="id">

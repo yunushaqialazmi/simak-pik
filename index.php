@@ -91,14 +91,19 @@ try {
     }
     mysqli_stmt_close($stmt);
 
-    // 4. Pengajuan Dana Lomba
+    // 4. Pengajuan Dana Lomba (sinkron meski trigger tidak aktif saat import)
     $stmt = mysqli_prepare(
         $conn,
         "SELECT
             COUNT(*) AS total_pengajuan,
-            SUM(CASE WHEN status_persetujuan = ? THEN 1 ELSE 0 END) AS menunggu,
-            COALESCE(SUM(total_dana), 0) AS nominal_total
-         FROM pengajuan_dana"
+            SUM(CASE WHEN pd.status_persetujuan = ? THEN 1 ELSE 0 END) AS menunggu,
+            COALESCE(SUM(COALESCE(ra_sum.total_item, pd.total_dana)), 0) AS nominal_total
+         FROM pengajuan_dana pd
+         LEFT JOIN (
+            SELECT id_pengajuan_dana, SUM(nominal_biaya) AS total_item
+            FROM rincian_anggaran
+            GROUP BY id_pengajuan_dana
+         ) ra_sum ON ra_sum.id_pengajuan_dana = pd.id_pengajuan_dana"
     );
     mysqli_stmt_bind_param($stmt, 's', $statusMenunggu);
     mysqli_stmt_execute($stmt);
@@ -109,14 +114,37 @@ try {
     }
     mysqli_stmt_close($stmt);
 
-    // 5. Kelayakan SKPI
+    // 5. Kelayakan SKPI (query langsung tanpa bergantung pada VIEW v_rekap_poin_skpi)
     $stmt = mysqli_prepare(
         $conn,
-        'SELECT
+        "SELECT
             COUNT(*) AS total_mhs,
-            SUM(CASE WHEN total_poin_skpi >= ? THEN 1 ELSE 0 END) AS siap_skpi,
-            SUM(CASE WHEN jumlah_dokumen_skpi > 0 THEN 1 ELSE 0 END) AS terbit_dok
-         FROM v_rekap_poin_skpi'
+            SUM(CASE WHEN (COALESCE(org.poin_org, 0) + COALESCE(pan.poin_pan, 0) + COALESCE(klm.poin_klaim, 0)) >= ? THEN 1 ELSE 0 END) AS siap_skpi,
+            SUM(CASE WHEN COALESCE(dok.jml_dok, 0) > 0 THEN 1 ELSE 0 END) AS terbit_dok
+         FROM mahasiswa m
+         LEFT JOIN (
+            SELECT ko.nim, COALESCE(SUM(jo.bobot_poin_jabatan), 0) AS poin_org
+            FROM keanggotaan_organisasi ko
+            INNER JOIN jabatan_organisasi jo ON ko.id_jabatan = jo.id_jabatan
+            GROUP BY ko.nim
+         ) org ON org.nim = m.nim
+         LEFT JOIN (
+            SELECT km.nim, COALESCE(SUM(pp.bobot_poin_peran), 0) AS poin_pan
+            FROM kepanitiaan_mahasiswa km
+            INNER JOIN peran_panitia pp ON km.id_peran = pp.id_peran
+            GROUP BY km.nim
+         ) pan ON pan.nim = m.nim
+         LEFT JOIN (
+            SELECT ks.nim, COALESCE(SUM(ks.poin_diklaim), 0) AS poin_klaim
+            FROM klaim_skpi ks
+            WHERE ks.status_validasi = 'Disetujui'
+            GROUP BY ks.nim
+         ) klm ON klm.nim = m.nim
+         LEFT JOIN (
+            SELECT ds.nim, COUNT(*) AS jml_dok
+            FROM dokumen_skpi ds
+            GROUP BY ds.nim
+         ) dok ON dok.nim = m.nim"
     );
     mysqli_stmt_bind_param($stmt, 'i', $skpiThreshold);
     mysqli_stmt_execute($stmt);
@@ -316,11 +344,20 @@ try {
             ],
         ];
     } else {
-        // Mahasiswa
+        // Mahasiswa (query langsung tanpa bergantung pada VIEW)
         $stmt = mysqli_prepare(
             $conn,
-            'SELECT poin_organisasi, poin_kepanitiaan, poin_klaim_disetujui, total_poin_skpi, jumlah_dokumen_skpi
-             FROM v_rekap_poin_skpi WHERE nim = ? LIMIT 1'
+            "SELECT
+                COALESCE((SELECT SUM(jo.bobot_poin_jabatan) FROM keanggotaan_organisasi ko INNER JOIN jabatan_organisasi jo ON ko.id_jabatan = jo.id_jabatan WHERE ko.nim = m.nim), 0) AS poin_organisasi,
+                COALESCE((SELECT SUM(pp.bobot_poin_peran) FROM kepanitiaan_mahasiswa km INNER JOIN peran_panitia pp ON km.id_peran = pp.id_peran WHERE km.nim = m.nim), 0) AS poin_kepanitiaan,
+                COALESCE((SELECT SUM(ks.poin_diklaim) FROM klaim_skpi ks WHERE ks.nim = m.nim AND ks.status_validasi = 'Disetujui'), 0) AS poin_klaim_disetujui,
+                (
+                    COALESCE((SELECT SUM(jo.bobot_poin_jabatan) FROM keanggotaan_organisasi ko INNER JOIN jabatan_organisasi jo ON ko.id_jabatan = jo.id_jabatan WHERE ko.nim = m.nim), 0) +
+                    COALESCE((SELECT SUM(pp.bobot_poin_peran) FROM kepanitiaan_mahasiswa km INNER JOIN peran_panitia pp ON km.id_peran = pp.id_peran WHERE km.nim = m.nim), 0) +
+                    COALESCE((SELECT SUM(ks.poin_diklaim) FROM klaim_skpi ks WHERE ks.nim = m.nim AND ks.status_validasi = 'Disetujui'), 0)
+                ) AS total_poin_skpi,
+                (SELECT COUNT(*) FROM dokumen_skpi ds WHERE ds.nim = m.nim) AS jumlah_dokumen_skpi
+             FROM mahasiswa m WHERE m.nim = ? LIMIT 1"
         );
         mysqli_stmt_bind_param($stmt, 's', $userRefId);
         mysqli_stmt_execute($stmt);
@@ -335,8 +372,20 @@ try {
 
         $stmt = mysqli_prepare(
             $conn,
-            'SELECT nama_sekolah, total_logbook, logbook_disetujui, nilai_akhir_terbobot
-             FROM v_monitoring_p3k WHERE nim = ? ORDER BY id_penempatan DESC LIMIT 1'
+            "SELECT
+                s.nama_sekolah,
+                (SELECT COUNT(*) FROM logbook_p3k lb WHERE lb.id_penempatan = pn.id_penempatan) AS total_logbook,
+                (SELECT COUNT(*) FROM logbook_p3k lb WHERE lb.id_penempatan = pn.id_penempatan AND lb.status_validasi = 'Disetujui') AS logbook_disetujui,
+                (SELECT ROUND(COALESCE(SUM(np.skor_nilai * kn.bobot_persen / 100), 0), 2)
+                 FROM nilai_p3k np
+                 INNER JOIN komponen_nilai_p3k kn ON np.id_komponen = kn.id_komponen
+                 WHERE np.id_penempatan = pn.id_penempatan) AS nilai_akhir_terbobot
+             FROM penempatan_p3k pn
+             INNER JOIN pendaftaran_p3k df ON pn.id_pendaftaran = df.id_pendaftaran
+             INNER JOIN sekolah_mitra s ON pn.id_sekolah = s.id_sekolah
+             WHERE df.nim = ?
+             ORDER BY pn.id_penempatan DESC
+             LIMIT 1"
         );
         mysqli_stmt_bind_param($stmt, 's', $userRefId);
         mysqli_stmt_execute($stmt);

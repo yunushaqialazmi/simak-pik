@@ -214,10 +214,15 @@ try {
             LEFT JOIN (
                 SELECT
                     pd.id_tim,
-                    COALESCE(SUM(pd.total_dana), 0) AS sum_diajukan,
+                    COALESCE(SUM(COALESCE(ra_sum.total_item, pd.total_dana)), 0) AS sum_diajukan,
                     COALESCE(SUM(pd.dana_cair), 0) AS sum_dicairkan,
                     COALESCE(SUM(lpj.total_realisasi), 0) AS sum_realisasi
                 FROM pengajuan_dana pd
+                LEFT JOIN (
+                    SELECT id_pengajuan_dana, SUM(nominal_biaya) AS total_item
+                    FROM rincian_anggaran
+                    GROUP BY id_pengajuan_dana
+                ) ra_sum ON ra_sum.id_pengajuan_dana = pd.id_pengajuan_dana
                 LEFT JOIN lpj_delegasi lpj ON lpj.id_pengajuan_dana = pd.id_pengajuan_dana
                 GROUP BY pd.id_tim
             ) da ON da.id_tim = tl.id_tim

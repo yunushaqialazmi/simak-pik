@@ -206,7 +206,7 @@ try {
         $stmt = mysqli_prepare($conn, $sqlKlaim);
         mysqli_stmt_bind_param($stmt, 's', $userRefId);
     } else {
-        $stmt = mysqli_prepare($conn, $sqlKlaim . ' ORDER BY FIELD(ks.status_validasi, "Menunggu", "Disetujui", "Ditolak"), ks.id_klaim DESC');
+        $stmt = mysqli_prepare($conn, $sqlKlaim . ' ORDER BY FIELD(ks.status_validasi, \'Menunggu\', \'Disetujui\', \'Ditolak\'), ks.id_klaim DESC');
     }
     mysqli_stmt_execute($stmt);
     $res = mysqli_stmt_get_result($stmt);

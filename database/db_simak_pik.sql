@@ -1,45 +1,33 @@
 -- ============================================================================
 -- SIMAK-PIK: Sistem Informasi Monitoring P3K, Prestasi, dan Aktivitas
 --            Kemahasiswaan Pendidikan Ilmu Komputer
--- File     : database/simak_pik.sql
+-- File     : database/db_simak_pik.sql
 -- Engine   : MySQL 8.0+ / MariaDB 10.4+ (InnoDB, utf8mb4)
--- Arsitektur: 34 Tabel Ternormalisasi (3NF), 3 Views, 3 Triggers, Dummy Data
+-- Arsitektur: 34 Tabel Ternormalisasi (3NF) + Dummy Data (Siap Import InfinityFree)
 -- ============================================================================
-
--- ============================================================================
--- PENGATURAN USER MYSQL KHUSUS (WAJIB NON-ROOT SESUAI PROJECT_RULES.md)
--- Jalankan perintah berikut satu kali sebagai user root / administrator MySQL:
--- ----------------------------------------------------------------------------
--- CREATE DATABASE IF NOT EXISTS `db_simak_pik`
---   CHARACTER SET utf8mb4
---   COLLATE utf8mb4_unicode_ci;
+-- CATATAN IMPORT INFINITYFREE / PHPMYADMIN:
+-- 1. File ini sengaja TIDAK menyertakan CREATE DATABASE / USE / DEFINER=...
+--    agar bisa langsung di-import ke database if0_..._... di phpMyAdmin InfinityFree.
+-- 2. Bagian TRIGGER & VIEW dipisahkan ke file opsional:
+--    `database/db_simak_pik_views_triggers_optional.sql`
+--    karena shared hosting gratis InfinityFree umumnya menolak perintah
+--    CREATE VIEW / CREATE TRIGGER dengan error #1142.
+--    Seluruh kode PHP SIMAK-PIK sudah berjalan penuh tanpa bergantung pada VIEW/TRIGGER.
 --
--- CREATE USER IF NOT EXISTS 'user_simakpik'@'localhost'
---   IDENTIFIED BY 'simakpik2026';
---
--- GRANT ALL PRIVILEGES ON `db_simak_pik`.* TO 'user_simakpik'@'localhost';
--- FLUSH PRIVILEGES;
+-- Untuk setup lokal (Laragon), buat database terlebih dahulu jika belum ada:
+--   CREATE DATABASE IF NOT EXISTS `db_simak_pik` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+--   USE `db_simak_pik`;
+--   CREATE USER IF NOT EXISTS 'user_simakpik'@'localhost' IDENTIFIED BY 'simakpik2026';
+--   GRANT ALL PRIVILEGES ON `db_simak_pik`.* TO 'user_simakpik'@'localhost';
+--   FLUSH PRIVILEGES;
 -- ============================================================================
-
-CREATE DATABASE IF NOT EXISTS `db_simak_pik`
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE `db_simak_pik`;
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- ============================================================================
--- BERSIHKAN OBJEK LAMA (JIKA RE-IMPORT)
+-- BERSIHKAN TABEL LAMA (JIKA RE-IMPORT)
 -- ============================================================================
-DROP VIEW IF EXISTS `v_rekap_delegasi_prestasi`;
-DROP VIEW IF EXISTS `v_rekap_poin_skpi`;
-DROP VIEW IF EXISTS `v_monitoring_p3k`;
-
-DROP TRIGGER IF EXISTS `trg_rincian_after_insert`;
-DROP TRIGGER IF EXISTS `trg_rincian_after_update`;
-DROP TRIGGER IF EXISTS `trg_rincian_after_delete`;
 
 DROP TABLE IF EXISTS `dokumen_skpi`;
 DROP TABLE IF EXISTS `klaim_skpi`;
@@ -552,204 +540,10 @@ CREATE TABLE `dokumen_skpi` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
--- 5. TRIGGERS: SINKRONISASI OTOMATIS total_dana PADA pengajuan_dana
+-- CATATAN: TRIGGER & VIEW (OPSIONAL)
+-- Dipisahkan ke `database/db_simak_pik_views_triggers_optional.sql` agar import
+-- di phpMyAdmin InfinityFree bebas dari error hak akses #1142.
 -- ============================================================================
-
-DELIMITER $$
-
-CREATE TRIGGER `trg_rincian_after_insert`
-AFTER INSERT ON `rincian_anggaran`
-FOR EACH ROW
-BEGIN
-  UPDATE `pengajuan_dana`
-  SET `total_dana` = (
-    SELECT COALESCE(SUM(`nominal_biaya`), 0.00)
-    FROM `rincian_anggaran`
-    WHERE `id_pengajuan_dana` = NEW.`id_pengajuan_dana`
-  )
-  WHERE `id_pengajuan_dana` = NEW.`id_pengajuan_dana`;
-END$$
-
-CREATE TRIGGER `trg_rincian_after_update`
-AFTER UPDATE ON `rincian_anggaran`
-FOR EACH ROW
-BEGIN
-  IF OLD.`id_pengajuan_dana` <> NEW.`id_pengajuan_dana` THEN
-    UPDATE `pengajuan_dana`
-    SET `total_dana` = (
-      SELECT COALESCE(SUM(`nominal_biaya`), 0.00)
-      FROM `rincian_anggaran`
-      WHERE `id_pengajuan_dana` = OLD.`id_pengajuan_dana`
-    )
-    WHERE `id_pengajuan_dana` = OLD.`id_pengajuan_dana`;
-  END IF;
-
-  UPDATE `pengajuan_dana`
-  SET `total_dana` = (
-    SELECT COALESCE(SUM(`nominal_biaya`), 0.00)
-    FROM `rincian_anggaran`
-    WHERE `id_pengajuan_dana` = NEW.`id_pengajuan_dana`
-  )
-  WHERE `id_pengajuan_dana` = NEW.`id_pengajuan_dana`;
-END$$
-
-CREATE TRIGGER `trg_rincian_after_delete`
-AFTER DELETE ON `rincian_anggaran`
-FOR EACH ROW
-BEGIN
-  UPDATE `pengajuan_dana`
-  SET `total_dana` = (
-    SELECT COALESCE(SUM(`nominal_biaya`), 0.00)
-    FROM `rincian_anggaran`
-    WHERE `id_pengajuan_dana` = OLD.`id_pengajuan_dana`
-  )
-  WHERE `id_pengajuan_dana` = OLD.`id_pengajuan_dana`;
-END$$
-
-DELIMITER ;
-
--- ============================================================================
--- 6. VIEWS: PELAPORAN & MONITORING TERINTEGRASI (3 VIEWS)
--- ============================================================================
-
-CREATE VIEW `v_monitoring_p3k` AS
-SELECT
-  pn.`id_penempatan`,
-  df.`id_pendaftaran`,
-  m.`nim`,
-  m.`nama_mahasiswa`,
-  m.`angkatan`,
-  ta.`tahun_ajaran`,
-  ta.`semester`,
-  pr.`nama_periode`,
-  df.`status_verifikasi`,
-  s.`nama_sekolah`,
-  d.`nip` AS `nip_dpl`,
-  d.`nama_dosen` AS `nama_dpl`,
-  gp.`nama_guru` AS `nama_guru_pamong`,
-  gp.`mata_pelajaran`,
-  pn.`tgl_penempatan`,
-  (
-    SELECT COUNT(*)
-    FROM `perangkat_ajar` pa
-    WHERE pa.`id_penempatan` = pn.`id_penempatan`
-  ) AS `jumlah_perangkat_ajar`,
-  (
-    SELECT COUNT(*)
-    FROM `logbook_p3k` lb
-    WHERE lb.`id_penempatan` = pn.`id_penempatan`
-  ) AS `total_logbook`,
-  (
-    SELECT COUNT(*)
-    FROM `logbook_p3k` lb
-    WHERE lb.`id_penempatan` = pn.`id_penempatan`
-      AND lb.`status_validasi` = 'Disetujui'
-  ) AS `logbook_disetujui`,
-  (
-    SELECT COALESCE(SUM(lb.`jam_mengajar`), 0.0)
-    FROM `logbook_p3k` lb
-    WHERE lb.`id_penempatan` = pn.`id_penempatan`
-      AND lb.`status_validasi` = 'Disetujui'
-  ) AS `total_jam_mengajar_valid`,
-  (
-    SELECT ROUND(COALESCE(SUM(np.`skor_nilai` * kn.`bobot_persen` / 100), 0), 2)
-    FROM `nilai_p3k` np
-    INNER JOIN `komponen_nilai_p3k` kn ON np.`id_komponen` = kn.`id_komponen`
-    WHERE np.`id_penempatan` = pn.`id_penempatan`
-  ) AS `nilai_akhir_terbobot`
-FROM `penempatan_p3k` pn
-INNER JOIN `pendaftaran_p3k` df ON pn.`id_pendaftaran` = df.`id_pendaftaran`
-INNER JOIN `mahasiswa` m ON df.`nim` = m.`nim`
-INNER JOIN `periode_p3k` pr ON df.`id_periode_p3k` = pr.`id_periode_p3k`
-INNER JOIN `tahun_akademik` ta ON pr.`id_tahun_akademik` = ta.`id_tahun_akademik`
-INNER JOIN `sekolah_mitra` s ON pn.`id_sekolah` = s.`id_sekolah`
-INNER JOIN `dosen` d ON pn.`nip` = d.`nip`
-INNER JOIN `guru_pamong` gp ON pn.`id_guru_pamong` = gp.`id_guru_pamong`;
-
-CREATE VIEW `v_rekap_poin_skpi` AS
-SELECT
-  m.`nim`,
-  m.`nama_mahasiswa`,
-  m.`angkatan`,
-  (
-    SELECT COALESCE(SUM(jo.`bobot_poin_jabatan`), 0)
-    FROM `keanggotaan_organisasi` ko
-    INNER JOIN `jabatan_organisasi` jo ON ko.`id_jabatan` = jo.`id_jabatan`
-    WHERE ko.`nim` = m.`nim`
-  ) AS `poin_organisasi`,
-  (
-    SELECT COALESCE(SUM(pp.`bobot_poin_peran`), 0)
-    FROM `kepanitiaan_mahasiswa` km
-    INNER JOIN `peran_panitia` pp ON km.`id_peran` = pp.`id_peran`
-    WHERE km.`nim` = m.`nim`
-  ) AS `poin_kepanitiaan`,
-  (
-    SELECT COALESCE(SUM(ks.`poin_diklaim`), 0)
-    FROM `klaim_skpi` ks
-    WHERE ks.`nim` = m.`nim`
-      AND ks.`status_validasi` = 'Disetujui'
-  ) AS `poin_klaim_disetujui`,
-  (
-    (
-      SELECT COALESCE(SUM(jo.`bobot_poin_jabatan`), 0)
-      FROM `keanggotaan_organisasi` ko
-      INNER JOIN `jabatan_organisasi` jo ON ko.`id_jabatan` = jo.`id_jabatan`
-      WHERE ko.`nim` = m.`nim`
-    ) +
-    (
-      SELECT COALESCE(SUM(pp.`bobot_poin_peran`), 0)
-      FROM `kepanitiaan_mahasiswa` km
-      INNER JOIN `peran_panitia` pp ON km.`id_peran` = pp.`id_peran`
-      WHERE km.`nim` = m.`nim`
-    ) +
-    (
-      SELECT COALESCE(SUM(ks.`poin_diklaim`), 0)
-      FROM `klaim_skpi` ks
-      WHERE ks.`nim` = m.`nim`
-        AND ks.`status_validasi` = 'Disetujui'
-    )
-  ) AS `total_poin_skpi`,
-  (
-    SELECT COUNT(*)
-    FROM `dokumen_skpi` ds
-    WHERE ds.`nim` = m.`nim`
-  ) AS `jumlah_dokumen_skpi`
-FROM `mahasiswa` m;
-
-CREATE VIEW `v_rekap_delegasi_prestasi` AS
-SELECT
-  tl.`id_tim`,
-  tl.`nama_tim`,
-  kl.`nama_kategori`,
-  kl.`jenis_peserta`,
-  km.`nama_kompetisi`,
-  km.`tgl_pelaksanaan`,
-  pl.`nama_penyelenggara`,
-  pl.`tingkat_instansi`,
-  d.`nama_dosen` AS `dosen_pembimbing`,
-  (
-    SELECT COUNT(*)
-    FROM `anggota_tim_lomba` atl
-    WHERE atl.`id_tim` = tl.`id_tim`
-  ) AS `jumlah_anggota`,
-  (
-    SELECT GROUP_CONCAT(p.`peringkat_juara` SEPARATOR ', ')
-    FROM `prestasi` p
-    WHERE p.`id_tim` = tl.`id_tim`
-  ) AS `capaian_prestasi`,
-  pd.`id_pengajuan_dana`,
-  pd.`total_dana`,
-  pd.`dana_cair`,
-  pd.`status_persetujuan`,
-  lpj.`tgl_serah_lpj`,
-  lpj.`total_realisasi`
-FROM `tim_lomba` tl
-INNER JOIN `kategori_lomba` kl ON tl.`id_kategori_lomba` = kl.`id_kategori_lomba`
-INNER JOIN `kompetisi` km ON kl.`id_kompetisi` = km.`id_kompetisi`
-INNER JOIN `penyelenggara_lomba` pl ON km.`id_penyelenggara` = pl.`id_penyelenggara`
-INNER JOIN `dosen` d ON tl.`nip` = d.`nip`
-LEFT JOIN `pengajuan_dana` pd ON pd.`id_tim` = tl.`id_tim`
-LEFT JOIN `lpj_delegasi` lpj ON lpj.`id_pengajuan_dana` = pd.`id_pengajuan_dana`;
 
 -- ============================================================================
 -- 7. DUMMY DATA - MASTER & PENGGUNA
@@ -1097,32 +891,32 @@ INSERT INTO `prestasi` (`id_prestasi`, `id_tim`, `peringkat_juara`, `nomor_serti
 (19, 19, 'Juara 2 Regional', 'CERT-JFL-2025-003', 'uploads/sertifikat/cert_19.pdf'),
 (20, 20, 'Bronze Medal International', 'CERT-ASEAN-2026-003', 'uploads/sertifikat/cert_20.pdf');
 
--- 22 Pengajuan Dana (total_dana dihitung otomatis oleh Trigger dari rincian_anggaran)
+-- 22 Pengajuan Dana (total_dana diisi langsung sesuai jumlah rincian_anggaran agar akurat tanpa Trigger)
 INSERT INTO `pengajuan_dana` (`id_pengajuan_dana`, `id_tim`, `id_admin`, `total_dana`, `dana_cair`, `status_persetujuan`) VALUES
-(1,  1,  1, 0.00, 3500000.00, 'Dicairkan'),
-(2,  2,  1, 0.00, 2500000.00, 'Dicairkan'),
-(3,  3,  2, 0.00, 3000000.00, 'Dicairkan'),
-(4,  4,  2, 0.00, 2200000.00, 'Dicairkan'),
-(5,  5,  1, 0.00, 4000000.00, 'Dicairkan'),
-(6,  6,  3, 0.00, 2800000.00, 'Dicairkan'),
-(7,  7,  3, 0.00, 1800000.00, 'Dicairkan'),
-(8,  8,  4, 0.00, 1500000.00, 'Dicairkan'),
-(9,  9,  4, 0.00, 2400000.00, 'Dicairkan'),
-(10, 10, 5, 0.00, 2000000.00, 'Dicairkan'),
-(11, 11, 1, 0.00, 1750000.00, 'Dicairkan'),
-(12, 12, 2, 0.00, 1600000.00, 'Dicairkan'),
-(13, 13, 1, 0.00, 6500000.00, 'Dicairkan'),
-(14, 14, 5, 0.00, 5800000.00, 'Dicairkan'),
-(15, 15, 3, 0.00, 900000.00,  'Dicairkan'),
-(16, 16, 3, 0.00, 850000.00,  'Dicairkan'),
-(17, 17, 4, 0.00, 2700000.00, 'Dicairkan'),
-(18, 18, 5, 0.00, 3200000.00, 'Dicairkan'),
-(19, 19, 2, 0.00, 1400000.00, 'Dicairkan'),
-(20, 20, 1, 0.00, 5200000.00, 'Dicairkan'),
-(21, 1,  NULL, 0.00, 0.00,    'Menunggu'),
-(22, 2,  4, 0.00, 0.00,       'Ditolak');
+(1,  1,  1, 3500000.00, 3500000.00, 'Dicairkan'),
+(2,  2,  1, 2500000.00, 2500000.00, 'Dicairkan'),
+(3,  3,  2, 3000000.00, 3000000.00, 'Dicairkan'),
+(4,  4,  2, 2200000.00, 2200000.00, 'Dicairkan'),
+(5,  5,  1, 4000000.00, 4000000.00, 'Dicairkan'),
+(6,  6,  3, 2800000.00, 2800000.00, 'Dicairkan'),
+(7,  7,  3, 1800000.00, 1800000.00, 'Dicairkan'),
+(8,  8,  4, 1500000.00, 1500000.00, 'Dicairkan'),
+(9,  9,  4, 2400000.00, 2400000.00, 'Dicairkan'),
+(10, 10, 5, 2000000.00, 2000000.00, 'Dicairkan'),
+(11, 11, 1, 1750000.00, 1750000.00, 'Dicairkan'),
+(12, 12, 2, 1600000.00, 1600000.00, 'Dicairkan'),
+(13, 13, 1, 6500000.00, 6500000.00, 'Dicairkan'),
+(14, 14, 5, 5800000.00, 5800000.00, 'Dicairkan'),
+(15, 15, 3, 900000.00,  900000.00,  'Dicairkan'),
+(16, 16, 3, 850000.00,  850000.00,  'Dicairkan'),
+(17, 17, 4, 2700000.00, 2700000.00, 'Dicairkan'),
+(18, 18, 5, 3200000.00, 3200000.00, 'Dicairkan'),
+(19, 19, 2, 1400000.00, 1400000.00, 'Dicairkan'),
+(20, 20, 1, 5200000.00, 5200000.00, 'Dicairkan'),
+(21, 1,  NULL, 1250000.00, 0.00,    'Menunggu'),
+(22, 2,  4, 950000.00,  0.00,       'Ditolak');
 
--- 24 Rincian Anggaran (trigger akan otomatis memperbarui pengajuan_dana.total_dana)
+-- 24 Rincian Anggaran (sinkronisasi otomatis pengajuan_dana.total_dana juga ditangani oleh PHP saat CRUD)
 INSERT INTO `rincian_anggaran` (`id_rincian`, `id_pengajuan_dana`, `nama_item`, `nominal_biaya`) VALUES
 (1,  1,  'Transportasi PP Bandung - Jakarta', 1500000.00),
 (2,  1,  'Akomodasi Hotel Tim 2 Malam', 2000000.00),
