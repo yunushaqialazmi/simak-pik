@@ -66,11 +66,22 @@ try {
         throw new mysqli_sql_exception('Gagal menginisialisasi ekstensi MySQLi.');
     }
 
-    mysqli_options($conn, MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+    mysqli_options($conn, MYSQLI_OPT_CONNECT_TIMEOUT, 10);
     mysqli_real_connect($conn, (string) DB_HOST, (string) DB_USER, (string) DB_PASS, (string) DB_NAME, (int) DB_PORT);
     mysqli_set_charset($conn, (string) DB_CHARSET);
 } catch (mysqli_sql_exception $e) {
-    error_log('Koneksi database SIMAK-PIK gagal: ' . $e->getMessage());
+    $errCode = (int) $e->getCode();
+    error_log('Koneksi database SIMAK-PIK gagal [' . $errCode . ']: ' . $e->getMessage());
+
+    $safeHint = 'Periksa kembali konfigurasi koneksi pada server atau hubungi administrator.';
+    if ($errCode === 1045) {
+        $safeHint = 'Autentikasi basis data ditolak. Periksa kecocokan username dan password database hosting Anda.';
+    } elseif ($errCode === 1044 || $errCode === 1049) {
+        $safeHint = 'Basis data tujuan tidak ditemukan atau tidak dapat diakses oleh user tersebut. Periksa nama database (format if0_..._...).';
+    } elseif ($errCode === 2002 || $errCode === 2003 || $errCode === 2006) {
+        $safeHint = 'Server basis data tidak dapat dijangkau. Periksa host MySQL atau pastikan aplikasi dijalankan dari server hosting (bukan localhost ke host remote InfinityFree).';
+    }
+
     http_response_code(500);
     echo '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">';
     echo '<title>Gangguan Koneksi - SIMAK-PIK</title>';
@@ -79,7 +90,8 @@ try {
     echo '<div class="max-w-md w-full bg-white border border-slate-200 rounded-xl shadow-sm p-6 text-center">';
     echo '<div class="w-12 h-12 mx-auto mb-4 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center font-bold text-xl">!</div>';
     echo '<h1 class="text-lg font-bold text-slate-800 mb-2">Koneksi Basis Data Gagal</h1>';
-    echo '<p class="text-sm text-slate-600">Sistem belum dapat terhubung ke server basis data. Silakan periksa konfigurasi koneksi pada server atau hubungi administrator.</p>';
+    echo '<p class="text-sm text-slate-600">' . htmlspecialchars($safeHint, ENT_QUOTES, 'UTF-8') . '</p>';
+    echo '<p class="text-xs text-slate-400 mt-3 font-mono">Kode Galat MySQL: ' . $errCode . '</p>';
     echo '</div></body></html>';
     exit;
 }
